@@ -30,7 +30,7 @@ const Annotation = ({ comment, index, onClick, isActive }: { comment: CommentWit
             {index + 1}
         </div>
         {isActive && (
-            <div 
+            <div
                 data-annotation-element="true"
                 className="absolute top-full left-1/2 mt-2 -translate-x-1/2 p-3 bg-white rounded-lg shadow-2xl border z-20 w-64"
                 onClick={(e) => e.stopPropagation()}
@@ -57,7 +57,7 @@ export default function PdfViewerPage() {
 
     const fileUrl = params.fileId ? decodeURIComponent(params.fileId as string) : ""
     const projectId = params.id as string
-    
+
     const [numPages, setNumPages] = useState<number | null>(null);
     const [pageNumber, setPageNumber] = useState(1);
     const [scale, setScale] = useState(1.5);
@@ -75,15 +75,15 @@ export default function PdfViewerPage() {
         if (!projectId || !pageNumber) return;
 
         const fetchComments = async () => {
-          try {
-            setLoadingComments(true);
-            const pageComments = await getComments(projectId, { pageNumber });
-            setComments(pageComments);
-          } catch (error) {
-            console.error("Error fetching PDF comments:", error);
-          } finally {
-            setLoadingComments(false);
-          }
+            try {
+                setLoadingComments(true);
+                const pageComments = await getComments(projectId, { pageNumber });
+                setComments(pageComments);
+            } catch (error) {
+                console.error("Error fetching PDF comments:", error);
+            } finally {
+                setLoadingComments(false);
+            }
         };
         fetchComments();
     }, [projectId, pageNumber]);
@@ -100,7 +100,7 @@ export default function PdfViewerPage() {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = ((e.clientX - rect.left) / rect.width) * 100;
         const y = ((e.clientY - rect.top) / rect.height) * 100;
-        
+
         // Evitar añadir comentarios demasiado cerca de otros existentes
         const isTooClose = comments.some(comment => {
             if (comment.position_x == null || comment.position_y == null) return false;
@@ -112,7 +112,7 @@ export default function PdfViewerPage() {
             // Opcional: mostrar un toast o feedback al usuario
             return;
         }
-        
+
         setNewCommentPosition({ x, y });
         setShowAddComment(true);
         setActiveCommentId(null);
@@ -120,7 +120,7 @@ export default function PdfViewerPage() {
 
     const handleSaveComment = async () => {
         if (!newCommentText.trim() || !newCommentPosition || !user) return;
-    
+
         try {
             const created = await createComment({
                 project_id: projectId,
@@ -130,7 +130,7 @@ export default function PdfViewerPage() {
                 position_x: newCommentPosition.x,
                 position_y: newCommentPosition.y,
             });
-            
+
             const newCommentWithProfile: CommentWithProfile = {
                 ...created,
                 profiles: {
@@ -139,7 +139,7 @@ export default function PdfViewerPage() {
                     role: user.user_metadata.role
                 }
             };
-    
+
             setComments(prev => [...prev, newCommentWithProfile]);
             setNewCommentText("");
             setNewCommentPosition(null);
@@ -148,7 +148,7 @@ export default function PdfViewerPage() {
             console.error("Failed to add PDF comment:", error);
         }
     };
-    
+
     function onDocumentLoadSuccess({ numPages }: { numPages: number }) {
         setNumPages(numPages);
     }
@@ -169,19 +169,19 @@ export default function PdfViewerPage() {
                 <div className="flex items-center gap-2">
                     {numPages && (
                         <div className="flex items-center gap-2">
-                             <Button onClick={goToPrevPage} disabled={pageNumber <= 1}>
+                            <Button onClick={goToPrevPage} disabled={pageNumber <= 1}>
                                 <ChevronLeft className="h-5 w-5" />
                             </Button>
                             <span className="text-sm">Página {pageNumber} de {numPages}</span>
-                             <Button onClick={goToNextPage} disabled={pageNumber >= numPages}>
+                            <Button onClick={goToNextPage} disabled={pageNumber >= numPages}>
                                 <ChevronRight className="h-5 w-5" />
                             </Button>
                         </div>
                     )}
                     <div className="flex items-center gap-4 border-l pl-4">
                         <div className="flex items-center space-x-2">
-                            <Switch 
-                                id="comment-mode" 
+                            <Switch
+                                id="comment-mode"
                                 checked={isCommentMode}
                                 onCheckedChange={setIsCommentMode}
                             />
@@ -212,24 +212,24 @@ export default function PdfViewerPage() {
                         >
                             <div onClick={handlePageClick} className={`relative ${isCommentMode ? 'cursor-crosshair' : 'cursor-default'}`}>
                                 <Page pageNumber={pageNumber} scale={scale} />
-                                
+
                                 {comments.map((comment, index) => (
-                                    <Annotation 
-                                        key={comment.id} 
-                                        comment={comment} 
-                                        index={index} 
+                                    <Annotation
+                                        key={comment.id}
+                                        comment={comment}
+                                        index={index}
                                         isActive={activeCommentId === comment.id}
                                         onClick={() => {
                                             setActiveCommentId(prevId => prevId === comment.id ? null : comment.id);
                                             setShowAddComment(false);
-                                        }} 
+                                        }}
                                     />
                                 ))}
 
                                 {showAddComment && newCommentPosition && (
-                                    <div 
-                                        className="absolute p-4 bg-white rounded-lg shadow-2xl border z-20" 
-                                        style={{ left: `${newCommentPosition.x}%`, top: `${newCommentPosition.y}%`, transform: 'translate(-50%, 20px)'}}
+                                    <div
+                                        className="absolute p-4 bg-white rounded-lg shadow-2xl border z-20"
+                                        style={{ left: `${newCommentPosition.x}%`, top: `${newCommentPosition.y}%`, transform: 'translate(-50%, 20px)' }}
                                         onClick={(e) => e.stopPropagation()}
                                     >
                                         <h3 className="font-semibold mb-2 text-sm">Añadir Anotación</h3>
@@ -241,7 +241,7 @@ export default function PdfViewerPage() {
                                             placeholder="Escribe tu comentario aquí..."
                                         />
                                         <div className="flex justify-end gap-2 mt-2">
-                                            <Button onClick={() => {setShowAddComment(false); setNewCommentPosition(null)}} size="sm" variant="ghost">Cancelar</Button>
+                                            <Button onClick={() => { setShowAddComment(false); setNewCommentPosition(null) }} size="sm" variant="ghost">Cancelar</Button>
                                             <Button onClick={handleSaveComment} size="sm">Guardar</Button>
                                         </div>
                                     </div>

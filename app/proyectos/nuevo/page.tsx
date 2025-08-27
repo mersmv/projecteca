@@ -248,7 +248,9 @@ export default function NuevoProyectoPage() {
                 <ProjectCoverUpload
                   currentCoverUrl={projectCoverUrl}
                   projectId={createdProjectId}
-                  onCoverUpdated={(url) => setProjectCoverUrl(url)}
+                  onUploadSuccess={(updatedProject) => {
+                    setProjectCoverUrl(updatedProject?.cover_image_url || null)
+                  }}
                 />
               ) : (
                 <div className="text-sm text-gray-600">Crea el proyecto para habilitar esta sección.</div>
@@ -313,7 +315,14 @@ export default function NuevoProyectoPage() {
               </div>
               <FileUpload
                 onFilesUploaded={handleFilesUploaded}
-                acceptedTypes={["image/*", "application/pdf", ".doc", ".docx", ".ppt", ".pptx"]}
+                acceptedTypes={{
+                  "image/*": [".jpeg", ".png", ".jpg", ".gif", ".webp"],
+                  "application/pdf": [".pdf"],
+                  "application/msword": [".doc"],
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+                  "application/vnd.ms-powerpoint": [".ppt"],
+                  "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+                }}
                 maxFiles={20}
                 maxSize={50 * 1024 * 1024}
                 projectId={createdProjectId}
