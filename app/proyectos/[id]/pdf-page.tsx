@@ -26,7 +26,7 @@ export default function PdfPage({ params }: { params: { id: string } }) {
           setError("Proyecto no encontrado")
           return
         }
-        setProject(projectData)
+        setProject(projectData as unknown as ProjectWithProfile)
       } catch (err) {
         console.error("Error loading project:", err)
         setError("Error al cargar el proyecto")
@@ -120,14 +120,13 @@ export default function PdfPage({ params }: { params: { id: string } }) {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold">{project.title}</h1>
-          <p className="text-gray-600">Asignatura/Tema: {project.subject}</p>
         </div>
         <div
           className={`px-3 py-1 text-sm rounded-full ${project.status === "completed"
-              ? "bg-green-100 text-green-800"
-              : project.status === "in_progress"
-                ? "bg-yellow-100 text-yellow-800"
-                : "bg-gray-100 text-gray-800"
+            ? "bg-green-100 text-green-800"
+            : project.status === "in_progress"
+              ? "bg-yellow-100 text-yellow-800"
+              : "bg-gray-100 text-gray-800"
             }`}
         >
           {project.status === "completed" ? "Completado" : project.status === "in_progress" ? "En Progreso" : "Borrador"}
@@ -140,7 +139,7 @@ export default function PdfPage({ params }: { params: { id: string } }) {
             <div>
               <CardTitle>Detalles del Proyecto</CardTitle>
               <CardDescription>
-                Creado el {new Date(project.created_at).toLocaleDateString()} • Actualizado el {new Date(project.updated_at).toLocaleDateString()}
+                Creado el {project.created_at ? new Date(project.created_at).toLocaleDateString() : 'No disponible'} • Actualizado el {project.updated_at ? new Date(project.updated_at).toLocaleDateString() : 'No disponible'}
               </CardDescription>
             </div>
           </div>
@@ -300,7 +299,7 @@ export default function PdfPage({ params }: { params: { id: string } }) {
                 <div className="border-l-4 border-green-500 pl-4">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-medium">Proyecto creado</span>
-                    <span className="text-sm text-gray-500">{new Date(project.created_at).toLocaleDateString()}</span>
+                    <span className="text-sm text-gray-500">{project.created_at ? new Date(project.created_at).toLocaleDateString() : 'No disponible'}</span>
                   </div>
                   <p className="text-sm text-gray-600">Proyecto inicial de integración con Supabase creado</p>
                 </div>
@@ -309,7 +308,7 @@ export default function PdfPage({ params }: { params: { id: string } }) {
                   <div className="border-l-4 border-blue-500 pl-4">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-medium">Última actualización</span>
-                      <span className="text-sm text-gray-500">{new Date(project.updated_at).toLocaleDateString()}</span>
+                      <span className="text-sm text-gray-500">{project.updated_at ? new Date(project.updated_at).toLocaleDateString() : 'No disponible'}</span>
                     </div>
                     <p className="text-sm text-gray-600">Proyecto actualizado con nueva información</p>
                   </div>

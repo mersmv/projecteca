@@ -9,20 +9,120 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Textarea } from "@/components/ui/textarea"
-import { BookOpen, ArrowLeft, MessageSquare, Calendar, User, FileText, ImageIcon, Loader2, Send, Trash2, MoreHorizontal } from "lucide-react"
+import { BookOpen, ArrowLeft, MessageSquare, Calendar, User, FileText, ImageIcon, Loader2, Send, Trash2, MoreHorizontal, Star } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { getProject } from "@/lib/projects"
+import { getProject, getProjectRatingStats, createOrUpdateRating, type RatingStats } from "@/lib/projects"
 import ImageCommentModal from "@/components/image-comment-modal"
-import { getComments, addImageComment, getImageComments, deleteComment } from "@/lib/comments"
+import { getComments, addImageComment, deleteComment } from "@/lib/comments"
 import { getProjectFiles } from "@/lib/storage"
 import { createClient } from "@/lib/supabase"
 import type { ProjectWithProfile } from "@/lib/projects"
 import type { CommentWithProfile } from "@/lib/comments"
 import CommentSystem from "@/components/comment-system"
 import PublicHeader from "@/components/public-header" // Importar el nuevo header
+import { useToast } from "@/components/ui/use-toast"
 
 type ProjectFile = {
   id: string; name: string; url: string; type: string; size: number;
+}
+
+// Componente simple de rating inline
+function SimpleRating({ projectId, projectOwnerId }: { projectId: string; projectOwnerId: string }) {
+  const [ratingStats, setRatingStats] = useState<RatingStats>({
+    average_rating: 0,
+    total_ratings: 0,
+    rating_distribution: { '5_star': 0, '4_star': 0, '3_star': 0, '2_star': 0, '1_star': 0 }
+  })
+  const [userRating, setUserRating] = useState<number>(0)
+  const [hoveredStar, setHoveredStar] = useState<number>(0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [user, setUser] = useState<any>(null)
+  const { toast } = useToast()
+
+  const canRate = user && user.id !== projectOwnerId
+
+  useEffect(() => {
+    const loadData = async () => {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      setUser(user)
+
+      const stats = await getProjectRatingStats(projectId)
+      setRatingStats(stats)
+    }
+    loadData()
+  }, [projectId])
+
+  const handleStarClick = async (rating: number) => {
+    if (!canRate || isSubmitting) return
+
+    setIsSubmitting(true)
+    try {
+      const result = await createOrUpdateRating(projectId, rating)
+      if (result.success) {
+        setUserRating(rating)
+        toast({ title: "¡Puntuación enviada!", description: `Has dado ${rating} estrella${rating > 1 ? 's' : ''} a este proyecto.` })
+        // Recargar stats
+        const stats = await getProjectRatingStats(projectId)
+        setRatingStats(stats)
+      } else {
+        toast({ title: "Error", description: result.error || "No se pudo enviar la puntuación", variant: "destructive" })
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Ocurrió un error al enviar la puntuación", variant: "destructive" })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Promedio actual */}
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <Star
+              key={star}
+              className={`w-6 h-6 ${star <= ratingStats.average_rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+            />
+          ))}
+        </div>
+        <span className="text-lg font-semibold">{ratingStats.average_rating}/5</span>
+        <span className="text-sm text-gray-500">({ratingStats.total_ratings} valoraciones)</span>
+      </div>
+
+      {/* Puntuación del usuario */}
+      {canRate && (
+        <div className="pt-2 border-t">
+          <p className="text-sm font-medium mb-2">Tu puntuación:</p>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star
+                key={star}
+                className={`w-6 h-6 cursor-pointer transition-colors ${star <= (hoveredStar || userRating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 hover:text-yellow-300'
+                  } ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={() => handleStarClick(star)}
+                onMouseEnter={() => !isSubmitting && setHoveredStar(star)}
+                onMouseLeave={() => setHoveredStar(0)}
+              />
+            ))}
+          </div>
+          {isSubmitting && <p className="text-xs text-gray-500 mt-1">Enviando puntuación...</p>}
+        </div>
+      )}
+
+      {/* Mensajes informativos */}
+      {!user && (
+        <p className="text-sm text-gray-500 pt-2 border-t">
+          <a href="/login" className="text-blue-600 hover:underline">Inicia sesión</a> para puntuar este proyecto
+        </p>
+      )}
+
+      {user && user.id === projectOwnerId && (
+        <p className="text-sm text-gray-500 pt-2 border-t">No puedes puntuar tu propio proyecto</p>
+      )}
+    </div>
+  )
 }
 
 export default function ProyectoPublicoPage({ params }: { params: { id: string } }) {
@@ -67,7 +167,7 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
           setError("Proyecto no encontrado o no es público");
           return
         }
-        setProject(projectData)
+        setProject(projectData as unknown as ProjectWithProfile)
       } catch (err) {
         setError("Error al cargar el proyecto")
       } finally {
@@ -191,10 +291,7 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
                 <User className="w-4 h-4" />
                 <span>Por {project.profiles?.full_name || "Usuario"}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                <span>{project.subject}</span>
-              </div>
+
             </div>
           </div>
           <Badge
@@ -216,12 +313,12 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
                 <CardDescription className="flex items-center gap-4 mt-2">
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
-                    <span>Creado el {new Date(project.created_at).toLocaleDateString()}</span>
+                    <span>Creado el {project.created_at ? new Date(project.created_at).toLocaleDateString() : 'No disponible'}</span>
                   </div>
                   <span>•</span>
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
-                    <span>Actualizado el {new Date(project.updated_at).toLocaleDateString()}</span>
+                    <span>Actualizado el {project.updated_at ? new Date(project.updated_at).toLocaleDateString() : 'No disponible'}</span>
                   </div>
                 </CardDescription>
               </div>
@@ -232,13 +329,28 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
                 </Avatar>
                 <div>
                   <p className="text-sm font-medium">{project.profiles?.full_name || "Usuario"}</p>
-                  <p className="text-xs text-gray-500">{project.subject}</p>
                 </div>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <p className="leading-relaxed">{project.description}</p>
+          </CardContent>
+        </Card>
+
+        {/* Sistema de Puntuación Simple */}
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+              Valoración del Proyecto
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SimpleRating
+              projectId={params.id}
+              projectOwnerId={project.user_id}
+            />
           </CardContent>
         </Card>
 
@@ -297,7 +409,7 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
                           <Avatar className="h-8 w-8"><AvatarImage src={c.profiles?.avatar_url || ''} /><AvatarFallback>{c.profiles?.full_name?.charAt(0)}</AvatarFallback></Avatar>
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
-                              <p><strong>{c.profiles?.full_name || 'Usuario'}</strong> <span className="text-gray-500 text-xs">{formatDate(c.created_at)}</span></p>
+                              <p><strong>{c.profiles?.full_name || 'Usuario'}</strong> <span className="text-gray-500 text-xs">{c.created_at ? formatDate(c.created_at) : 'No disponible'}</span></p>
                               {user?.id === c.user_id && (
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>

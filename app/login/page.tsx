@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -31,7 +31,7 @@ const validateField = (field: string, value: string, confirmPassword?: string) =
       if (!value) return { isValid: false, message: 'El email es requerido' }
       if (!emailRegex.test(value)) return { isValid: false, message: 'Formato de email inválido' }
       return { isValid: true, message: '' }
-    
+
     case 'password':
       if (!value) return { isValid: false, message: 'La contraseña es requerida' }
       if (value.length < 6) return { isValid: false, message: 'Mínimo 6 caracteres' }
@@ -39,18 +39,18 @@ const validateField = (field: string, value: string, confirmPassword?: string) =
       if (!/(?=.*[A-Z])/.test(value)) return { isValid: false, message: 'Debe contener al menos una mayúscula' }
       if (!/(?=.*\d)/.test(value)) return { isValid: false, message: 'Debe contener al menos un número' }
       return { isValid: true, message: 'Contraseña segura' }
-    
+
     case 'confirmPassword':
       if (!value) return { isValid: false, message: 'Confirma tu contraseña' }
       if (value !== confirmPassword) return { isValid: false, message: 'Las contraseñas no coinciden' }
       return { isValid: true, message: 'Las contraseñas coinciden' }
-    
+
     case 'fullName':
       if (!value) return { isValid: false, message: 'El nombre completo es requerido' }
       if (value.length < 2) return { isValid: false, message: 'Mínimo 2 caracteres' }
       if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(value)) return { isValid: false, message: 'Solo letras y espacios' }
       return { isValid: true, message: '' }
-    
+
     default:
       return { isValid: true, message: '' }
   }
@@ -58,6 +58,7 @@ const validateField = (field: string, value: string, confirmPassword?: string) =
 
 export default function LoginPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
@@ -97,7 +98,7 @@ export default function LoginPage() {
   // Verificar si el formulario de registro es válido
   const isRegisterFormValid = () => {
     return Object.values(fieldValidation).every(field => field.isValid) &&
-           registerData.email && registerData.password && registerData.confirmPassword && registerData.fullName
+      registerData.email && registerData.password && registerData.confirmPassword && registerData.fullName
   }
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -115,7 +116,7 @@ export default function LoginPage() {
 
       if (error) {
         console.error("❌ Login error:", error)
-        
+
         // Mensajes de error específicos
         if (error.message.includes('Invalid login credentials')) {
           setError('Credenciales incorrectas. Verifica tu email y contraseña.')
@@ -187,7 +188,7 @@ export default function LoginPage() {
 
       if (error) {
         console.error("❌ Register error:", error)
-        
+
         // Mensajes de error específicos
         if (error.message.includes('User already registered')) {
           setError('Este email ya está registrado. Puedes iniciar sesión directamente.')
@@ -206,7 +207,7 @@ export default function LoginPage() {
       if (data.user) {
         console.log("✅ Registro exitoso:", data.user.email)
         setSuccess("¡Registro exitoso! Revisa tu email para confirmar tu cuenta.")
-        
+
         // Limpiar formulario
         setRegisterData({
           email: "",
@@ -233,7 +234,7 @@ export default function LoginPage() {
   const FieldValidationIcon = ({ field }: { field: FieldName }) => {
     const validation = fieldValidation[field]
     if (!validation.touched) return null
-    
+
     return validation.isValid ? (
       <CheckCircle2 className="w-4 h-4 text-green-500" />
     ) : (
@@ -261,7 +262,7 @@ export default function LoginPage() {
             <CardDescription>Inicia sesión o regístrate para continuar</CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue="login" className="w-full">
+            <Tabs defaultValue={searchParams.get('tab') === 'register' ? 'register' : 'login'} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="login">Iniciar Sesión</TabsTrigger>
                 <TabsTrigger value="register">Registrarse</TabsTrigger>
@@ -446,9 +447,9 @@ export default function LoginPage() {
                     )}
                   </div>
 
-                  <Button 
-                    type="submit" 
-                    className="w-full" 
+                  <Button
+                    type="submit"
+                    className="w-full"
                     disabled={loading || !isRegisterFormValid()}
                   >
                     {loading ? "Creando cuenta..." : "Crear Cuenta"}

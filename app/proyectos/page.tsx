@@ -25,7 +25,6 @@ type UnifiedProject = {
   id: string
   title: string
   description: string
-  subject: string
   status: string
   created_at: string
   updated_at: string
@@ -60,7 +59,15 @@ export default function ProyectosPage() {
 
           // Marcar si el usuario es el dueño de cada proyecto
           const allProjects: UnifiedProject[] = userProjects.map((project: Project) => ({
-            ...project,
+            id: project.id,
+            title: project.title,
+            description: project.description,
+            status: project.status || 'draft',
+            created_at: project.created_at || new Date().toISOString(),
+            updated_at: project.updated_at || new Date().toISOString(),
+            is_public: project.is_public ?? undefined,
+            user_id: project.user_id,
+            profiles: project.profiles ? { full_name: project.profiles.full_name ?? undefined } : undefined,
             isOwner: project.user_id === user.id
           }))
 
@@ -75,7 +82,6 @@ export default function ProyectosPage() {
             id: project.id,
             title: project.titulo,
             description: project.descripcion,
-            subject: project.asignatura,
             status: project.estado === 'Completado' ? 'completed' : 'in_progress',
             created_at: new Date(project.fechaPublicacion).toISOString(),
             updated_at: new Date(project.fechaPublicacion).toISOString(),
@@ -260,9 +266,7 @@ export default function ProyectosPage() {
                               </Badge>
                             )}
                           </div>
-                          <CardDescription className="text-sm text-gray-600">
-                            Asignatura/Tema: {project.subject || 'Sin asignatura'}
-                          </CardDescription>
+
                           <div className="text-xs text-gray-500">
                             Creado: {formatDate(project.created_at)} • Actualizado: {formatDate(project.updated_at)}
                             {project.profiles?.full_name && (isPublicView || !project.isOwner) && (

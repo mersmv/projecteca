@@ -10,8 +10,6 @@ type Profile = Database["public"]["Tables"]["profiles"]["Row"]
 // Tipo extendido para proyectos con información del perfil
 export type ProjectWithProfile = Database["public"]["Tables"]["projects"]["Row"] & {
   profiles: Database["public"]["Tables"]["profiles"]["Row"] | null
-  subjects?: { name: string } | null
-  subject?: string // Para compatibilidad con código existente
 }
 
 // Tipo para proyecto público con información adicional
@@ -24,7 +22,7 @@ export type PublicProject = {
   imagen: string | null
   calificacion: number
   fechaPublicacion: string
-  asignatura: string
+
   estado: string
 }
 
@@ -36,7 +34,7 @@ export type Collaborator = Database["public"]["Tables"]["project_collaborators"]
   projects: Pick<Database["public"]["Tables"]["projects"]["Row"], "title" | "description"> | null
 }
 
-// Helper functions - subjects removed
+// Helper functions
 
 // Función para asegurar que el perfil del usuario existe
 async function ensureUserProfile(userId: string, userEmail: string, userName?: string) {
@@ -176,27 +174,33 @@ export async function getPublicProjects(): Promise<PublicProject[]> {
       throw error
     }
 
-    // Transformar datos al formato esperado por la interfaz
-    const formattedProjects: PublicProject[] = (data || []).map(project => ({
-      id: project.id,
-      titulo: project.title,
-      descripcion: project.description,
-      autor: project.profiles?.full_name || 'Usuario Anónimo',
-      año: project.created_at ? new Date(project.created_at).getFullYear().toString() : new Date().getFullYear().toString(),
-      imagen: project.cover_image_url || null,
-      calificacion: Math.round((Math.random() * 2 + 8) * 10) / 10, // Calificación aleatoria entre 8-10
-      fechaPublicacion: project.created_at ? new Date(project.created_at).toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      }) : new Date().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      }),
-      asignatura: 'Proyecto Académico', // Texto genérico
-      estado: project.status === 'completed' ? 'Completado' : 'En Progreso'
-    }))
+    // Transformar datos al formato esperado por la interfaz y obtener ratings
+    const formattedProjects: PublicProject[] = await Promise.all(
+      (data || []).map(async (project) => {
+        // Obtener rating promedio para cada proyecto
+        const ratingStats = await getProjectRatingStats(project.id)
+
+        return {
+          id: project.id,
+          titulo: project.title,
+          descripcion: project.description,
+          autor: project.profiles?.full_name || 'Usuario Anónimo',
+          año: project.created_at ? new Date(project.created_at).getFullYear().toString() : new Date().getFullYear().toString(),
+          imagen: project.cover_image_url || null,
+          calificacion: ratingStats.average_rating,
+          fechaPublicacion: project.created_at ? new Date(project.created_at).toLocaleDateString('es-ES', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          }) : new Date().toLocaleDateString('es-ES', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          }),
+          estado: project.status === 'completed' ? 'Completado' : 'En Progreso'
+        }
+      })
+    )
 
     return formattedProjects
   } catch (error) {
@@ -419,7 +423,7 @@ export async function getUserRecentProjects(userId: string, limit: number = 3) {
     // Marcar proyectos como propios o colaborativos y añadir estadísticas
     const ownProjectsWithMeta = (ownProjects || []).map(project => ({
       ...project,
-      subject: project.title, // Usar el título como identificador del proyecto
+
       isOwner: true,
       filesCount: project.project_files?.length || 0,
       commentsCount: project.comments?.length || 0
@@ -427,7 +431,7 @@ export async function getUserRecentProjects(userId: string, limit: number = 3) {
 
     const collabProjectsWithMeta = collaborativeProjects.map(project => ({
       ...project,
-      subject: project.title, // Usar el título como identificador del proyecto
+
       isOwner: false,
       filesCount: project.project_files?.length || 0,
       commentsCount: project.comments?.length || 0
@@ -522,31 +526,73 @@ export async function getCollaborators(projectId: string): Promise<CollaboratorP
 export async function addCollaborator(projectId: string, userEmail: string): Promise<void> {
   const supabase = createClient()
 
-  // 1. Buscar al usuario por email
-  const { data: user, error: userError } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("email", userEmail)
+  console.log("🔍 [addCollaborator] Iniciando proceso:", { projectId, userEmail })
+
+  // Verificar que el usuario actual esté autenticado
+  const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser()
+  if (authError || !currentUser) {
+    console.error("❌ [addCollaborator] Error de autenticación:", authError)
+    throw new Error("Usuario no autenticado")
+  }
+
+  console.log("✅ [addCollaborator] Usuario autenticado:", currentUser.id)
+
+  // Verificar que el proyecto existe y que el usuario actual es el propietario
+  const { data: project, error: projectError } = await supabase
+    .from("projects")
+    .select("id, user_id, title")
+    .eq("id", projectId)
     .single()
 
-  if (userError || !user) {
-    throw new Error("No se encontró un usuario con ese email.")
+  if (projectError || !project) {
+    console.error("❌ [addCollaborator] Error al buscar proyecto:", projectError)
+    throw new Error("Proyecto no encontrado")
   }
 
-  // 2. Añadirlo a la tabla de colaboradores
-  const { error: insertError } = await supabase.from("project_collaborators").insert({
-    project_id: projectId,
-    user_id: user.id,
-    status: "pending", // El usuario debe aceptar la invitación
+  const isOwner = project.user_id === currentUser.id
+
+  console.log("🔍 [addCollaborator] Verificación de permisos:", {
+    isOwner,
+    projectUserId: project.user_id,
+    currentUserId: currentUser.id,
+    projectTitle: project.title
   })
 
-  if (insertError) {
-    // Manejar error de clave única (usuario ya es colaborador)
-    if (insertError.code === "23505") {
-      throw new Error("Este usuario ya ha sido invitado al proyecto.")
-    }
-    throw insertError
+  if (!isOwner) {
+    console.error("❌ [addCollaborator] Usuario no es propietario:", {
+      projectUserId: project.user_id,
+      currentUserId: currentUser.id
+    })
+    throw new Error("Solo el propietario del proyecto puede invitar colaboradores")
   }
+
+  console.log("✅ [addCollaborator] Proyecto verificado:", project.title)
+
+  // Usar la función segura de SQL
+  console.log("🔄 [addCollaborator] Invitando usuario con función segura...")
+
+  const { data: result, error: inviteError } = await supabase
+    .rpc('invite_user_to_project' as any, {
+      user_email: userEmail.trim(),
+      project_id: projectId
+    })
+
+  console.log("🔍 [addCollaborator] Resultado de invitación:", { result, inviteError })
+
+  if (inviteError) {
+    console.error("❌ [addCollaborator] Error en función de invitación:", inviteError)
+    throw new Error(`Error al invitar usuario: ${inviteError.message}`)
+  }
+
+  // Verificar si result es un objeto con success
+  const resultObj = result as { success?: boolean; error?: string } | null
+
+  if (!resultObj || resultObj.success === false) {
+    console.error("❌ [addCollaborator] Invitación falló:", resultObj)
+    throw new Error(resultObj?.error || "Error desconocido al invitar usuario")
+  }
+
+  console.log("✅ [addCollaborator] Usuario invitado exitosamente:", resultObj)
 }
 
 // Función para eliminar un colaborador
@@ -719,6 +765,154 @@ export async function getPendingInvitations(userId: string): Promise<Collaborato
     return []
   }
   return data as Collaborator[]
+}
+
+// SISTEMA DE RATINGS/PUNTUACIÓN
+
+export interface ProjectRating {
+  id: string
+  project_id: string
+  user_id: string
+  rating: number
+  comment: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface RatingStats {
+  average_rating: number
+  total_ratings: number
+  rating_distribution: {
+    '5_star': number
+    '4_star': number
+    '3_star': number
+    '2_star': number
+    '1_star': number
+  }
+}
+
+export interface UserRating {
+  rating: number
+  comment: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+// Obtener estadísticas de rating de un proyecto
+export async function getProjectRatingStats(projectId: string): Promise<RatingStats> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .rpc('get_project_rating_stats', { p_project_id: projectId })
+
+  if (error) {
+    console.error("Error fetching rating stats:", error)
+    return {
+      average_rating: 0,
+      total_ratings: 0,
+      rating_distribution: {
+        '5_star': 0,
+        '4_star': 0,
+        '3_star': 0,
+        '2_star': 0,
+        '1_star': 0
+      }
+    }
+  }
+
+  // Convertir el JSON de retorno al tipo RatingStats
+  const stats = data as unknown as RatingStats
+  return stats || {
+    average_rating: 0,
+    total_ratings: 0,
+    rating_distribution: {
+      '5_star': 0,
+      '4_star': 0,
+      '3_star': 0,
+      '2_star': 0,
+      '1_star': 0
+    }
+  }
+}
+
+// Obtener el rating de un usuario para un proyecto específico
+export async function getUserProjectRating(projectId: string, userId: string): Promise<UserRating | null> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .rpc('get_user_project_rating', {
+      p_project_id: projectId,
+      p_user_id: userId
+    })
+
+  if (error) {
+    console.error("Error fetching user rating:", error)
+    return null
+  }
+
+  // Convertir el JSON de retorno al tipo UserRating
+  return data ? (data as unknown as UserRating) : null
+}
+
+// Crear o actualizar un rating
+export async function createOrUpdateRating(
+  projectId: string,
+  rating: number,
+  comment?: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  const supabase = createClient()
+
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) {
+    return {
+      success: false,
+      error: "Debes estar autenticado para puntuar proyectos"
+    }
+  }
+
+  const { data, error } = await supabase
+    .rpc('upsert_project_rating', {
+      p_project_id: projectId,
+      p_user_id: user.id,
+      p_rating: rating,
+      p_comment: comment || undefined
+    })
+
+  if (error) {
+    console.error("Error creating/updating rating:", error)
+    return {
+      success: false,
+      error: error.message
+    }
+  }
+
+  // Convertir el JSON de retorno al tipo de respuesta esperado
+  const result = data as { success: boolean; message?: string; error?: string }
+  return result || { success: false, error: "Error desconocido" }
+}
+
+// Obtener todos los ratings de un proyecto (para mostrar comentarios)
+export async function getProjectRatings(projectId: string): Promise<ProjectRating[]> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('project_ratings')
+    .select(`
+      *,
+      profiles:user_id (
+        full_name,
+        avatar_url
+      )
+    `)
+    .eq('project_id', projectId)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error("Error fetching project ratings:", error)
+    return []
+  }
+
+  return (data || []) as ProjectRating[]
 }
 
 // Aceptar una invitación

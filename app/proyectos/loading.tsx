@@ -43,7 +43,7 @@ export default function ProjectsLoading() {
                       <Skeleton className="h-6 w-64" /> {/* Título */}
                       <Skeleton className="h-5 w-20" /> {/* Badge */}
                     </div>
-                    <Skeleton className="h-4 w-48" /> {/* Asignatura */}
+
                     <Skeleton className="h-3 w-80" /> {/* Fechas y autor */}
                   </div>
                   <Skeleton className="h-6 w-24" /> {/* Estado badge */}

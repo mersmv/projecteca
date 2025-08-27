@@ -34,7 +34,7 @@ export default function NuevoProyectoPage() {
   const [success, setSuccess] = useState(false)
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null)
 
-  // Ya no necesitamos precargar asignaturas, el combobox trae sugerencias y permite crear nuevas
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

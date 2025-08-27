@@ -12,7 +12,6 @@ export default function ProjectDetailLoading() {
                         <Skeleton className="h-9 w-20" /> {/* Botón volver */}
                         <div>
                             <Skeleton className="h-8 w-64 mb-2" /> {/* Título */}
-                            <Skeleton className="h-4 w-32" /> {/* Asignatura */}
                         </div>
                     </div>
                     <div className="flex items-center space-x-2">

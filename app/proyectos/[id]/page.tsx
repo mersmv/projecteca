@@ -53,6 +53,9 @@ export default function ProjectDetailPage() {
   const [isInviting, setIsInviting] = useState(false)
   const [coverUrl, setCoverUrl] = useState<string | null>(null)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [showUpload, setShowUpload] = useState(false)
+  const [inviteError, setInviteError] = useState<string | null>(null)
+  const [emailValidation, setEmailValidation] = useState<{ isValid: boolean, message: string } | null>(null)
 
   const handleUploadSuccess = (updatedProject: ProjectWithProfile | null) => {
     if (updatedProject) {
@@ -85,7 +88,7 @@ export default function ProjectDetailPage() {
       }
 
       console.log("Datos del proyecto recibidos:", projectData)
-      setProject(projectData)
+      setProject(projectData as unknown as ProjectWithProfile)
       setCoverUrl(projectData.cover_image_url || null)
       setProjectFiles(filesData || [])
       setComments(commentsData)
@@ -174,24 +177,85 @@ export default function ProjectDetailPage() {
     }
   }
 
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!email.trim()) {
+      setEmailValidation({ isValid: false, message: "Ingresa un email" })
+      return false
+    }
+    if (!emailRegex.test(email.trim())) {
+      setEmailValidation({ isValid: false, message: "Formato de email inválido" })
+      return false
+    }
+    setEmailValidation({ isValid: true, message: "" })
+    return true
+  }
+
   const handleAddCollaborator = async () => {
     if (!inviteEmail.trim()) return
+
+    // Limpiar errores previos
+    setInviteError(null)
+    setEmailValidation(null)
+
+    // Validar email
+    if (!validateEmail(inviteEmail)) {
+      return
+    }
+
+    console.log("🔄 [Frontend] Iniciando invitación de colaborador:", {
+      projectId,
+      inviteEmail,
+      projectTitle: project?.title,
+      isNewProject: !project?.created_at || new Date(project.created_at).getTime() > Date.now() - 5 * 60 * 1000 // Creado en los últimos 5 minutos
+    })
+
     setIsInviting(true)
     try {
-      await addCollaborator(projectId, inviteEmail)
+      await addCollaborator(projectId, inviteEmail.trim())
+      console.log("✅ [Frontend] Colaborador añadido exitosamente")
       toast({ title: "Colaborador añadido", description: `Se ha invitado a ${inviteEmail} al proyecto.` })
       setInviteEmail("")
+      setInviteError(null)
+      setEmailValidation(null)
       // Recargar la lista de colaboradores
       const collaboratorData = await getCollaborators(projectId)
       setCollaborators(collaboratorData)
     } catch (error: any) {
+      console.error("❌ [Frontend] Error al invitar colaborador:", error)
+
+      // Determinar el tipo de error para mostrar mensaje específico
+      let errorMessage = error.message || "No se pudo añadir al colaborador."
+
+      if (error.message?.includes("No se encontró un usuario con")) {
+        errorMessage = `No existe un usuario registrado con el email: ${inviteEmail.trim()}`
+      } else if (error.message?.includes("ya ha sido invitado")) {
+        errorMessage = "Este usuario ya ha sido invitado al proyecto"
+      } else if (error.message?.includes("propietario del proyecto")) {
+        errorMessage = "Solo el propietario puede invitar colaboradores"
+      }
+
+      setInviteError(errorMessage)
+
       toast({
         title: "Error al invitar",
-        description: error.message || "No se pudo añadir al colaborador.",
+        description: errorMessage,
         variant: "destructive",
       })
     } finally {
       setIsInviting(false)
+    }
+  }
+
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    setInviteEmail(value)
+    setInviteError(null) // Limpiar error al escribir
+
+    if (value.trim()) {
+      validateEmail(value)
+    } else {
+      setEmailValidation(null)
     }
   }
 
@@ -213,7 +277,8 @@ export default function ProjectDetailPage() {
       const newStatus = project.status === 'completed' ? 'in_progress' : 'completed'
 
       const updatedProject = await updateProject(projectId, { status: newStatus })
-      setProject(updatedProject)
+      // Mantener los datos de profiles del proyecto actual
+      setProject({ ...project, ...updatedProject } as ProjectWithProfile)
 
       const statusText = newStatus === 'completed' ? 'completado y hecho público' : 'marcado como en progreso'
       toast({
@@ -295,11 +360,10 @@ export default function ProjectDetailPage() {
             </Button>
             <div>
               <h1 className="text-2xl font-bold">{project.title}</h1>
-              <p className="text-gray-600">{project.subject}</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            {getStatusBadge(project.status)}
+            {getStatusBadge((project.status as string) || 'draft')}
             {user && project.user_id === user.id && (
               <Button
                 onClick={handleToggleStatus}
@@ -355,8 +419,8 @@ export default function ProjectDetailPage() {
                 </Avatar>
                 <span>{project.profiles?.full_name || "Usuario"}</span>
               </div>
-              <div>Creado: {new Date(project.created_at).toLocaleDateString()}</div>
-              <div>Actualizado: {new Date(project.updated_at).toLocaleDateString()}</div>
+              <div>Creado: {project.created_at ? new Date(project.created_at as string).toLocaleDateString() : 'No disponible'}</div>
+              <div>Actualizado: {project.updated_at ? new Date(project.updated_at as string).toLocaleDateString() : 'No disponible'}</div>
             </div>
           </CardContent>
         </Card>
@@ -369,24 +433,65 @@ export default function ProjectDetailPage() {
           <CardHeader>
             <CardTitle>Colaboradores</CardTitle>
             <CardDescription>
-              {canEditProject
+              {project?.user_id === user?.id
                 ? "Invita y gestiona quién puede ver y editar este proyecto."
                 : "Miembros del equipo de este proyecto."}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {canEditProject && (
-              <div className="flex items-center space-x-2 mb-6">
-                <Input
-                  type="email"
-                  placeholder="Email del colaborador"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="max-w-xs"
-                />
-                <Button onClick={handleAddCollaborator} disabled={isInviting}>
-                  {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Invitar"}
-                </Button>
+            {project?.user_id === user?.id ? (
+              <div className="mb-6">
+                <div className="flex items-center space-x-2">
+                  <div className="relative">
+                    <Input
+                      type="email"
+                      placeholder="Email del colaborador"
+                      value={inviteEmail}
+                      onChange={handleEmailChange}
+                      className={`max-w-xs ${emailValidation && !emailValidation.isValid ? 'border-red-500' :
+                        inviteError ? 'border-red-500' : ''
+                        }`}
+                    />
+                  </div>
+                  <Button onClick={handleAddCollaborator} disabled={isInviting || !inviteEmail.trim()}>
+                    {isInviting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Invitar"}
+                  </Button>
+                </div>
+
+                {/* Mensajes de error debajo del input */}
+                {emailValidation && !emailValidation.isValid && (
+                  <p className="text-red-500 text-xs mt-2 max-w-xs">
+                    {emailValidation.message}
+                  </p>
+                )}
+
+                {inviteError && (
+                  <p className="text-red-500 text-xs mt-2 max-w-xs">
+                    {inviteError}
+                  </p>
+                )}
+
+                {emailValidation && emailValidation.isValid && inviteEmail.trim() && (
+                  <p className="text-green-600 text-xs mt-2 max-w-xs">
+                    ✓ Email válido
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                <div className="flex items-start space-x-3">
+                  <div className="flex-shrink-0">
+                    <svg className="w-5 h-5 text-blue-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-medium text-blue-900">Solo el propietario puede invitar colaboradores</h4>
+                    <p className="text-sm text-blue-700 mt-1">
+                      Como colaborador, puedes ver y trabajar en este proyecto, pero solo el propietario puede invitar nuevos miembros al equipo.
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
             <div className="space-y-4">
