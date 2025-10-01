@@ -101,6 +101,25 @@ export default function LoginPage() {
       registerData.email && registerData.password && registerData.confirmPassword && registerData.fullName
   }
 
+  // Manejar mensajes de confirmación de email y errores desde URL
+  useEffect(() => {
+    const errorParam = searchParams.get('error')
+    const messageParam = searchParams.get('message')
+    const successParam = searchParams.get('success')
+
+    if (errorParam) {
+      if (errorParam === 'confirmation_failed') {
+        setError(messageParam || 'Error confirmando tu email. Por favor intenta de nuevo.')
+      } else if (errorParam === 'no_code') {
+        setError('Enlace de confirmación inválido. Por favor intenta registrarte de nuevo.')
+      }
+    }
+
+    if (successParam === 'email_confirmed') {
+      setSuccess('¡Email confirmado exitosamente! Ya puedes iniciar sesión.')
+    }
+  }, [searchParams])
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)

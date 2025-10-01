@@ -22,12 +22,14 @@ import {
 interface ProjectRatingComponentProps {
     projectId: string
     projectOwnerId: string
+    collaboratorIds?: string[] // IDs de los colaboradores del proyecto
     className?: string
 }
 
 export default function ProjectRatingComponent({
     projectId,
     projectOwnerId,
+    collaboratorIds = [],
     className = ""
 }: ProjectRatingComponentProps) {
     const { user } = useAuth()
@@ -53,8 +55,10 @@ export default function ProjectRatingComponent({
     const [loading, setLoading] = useState(true)
     const [showAllRatings, setShowAllRatings] = useState(false)
 
-    // El usuario no puede puntuar sus propios proyectos
-    const canRate = user && user.id !== projectOwnerId
+    // El usuario no puede puntuar sus propios proyectos NI si es colaborador
+    const isOwner = user && user.id === projectOwnerId
+    const isCollaborator = user && collaboratorIds.includes(user.id)
+    const canRate = user && !isOwner && !isCollaborator
 
     useEffect(() => {
         loadRatingData()
@@ -290,11 +294,22 @@ export default function ProjectRatingComponent({
             )}
 
             {/* Mensaje para propietarios */}
-            {user && user.id === projectOwnerId && (
+            {user && isOwner && (
                 <Card>
                     <CardContent className="pt-6">
                         <p className="text-center text-gray-500">
                             No puedes puntuar tu propio proyecto
+                        </p>
+                    </CardContent>
+                </Card>
+            )}
+
+            {/* Mensaje para colaboradores */}
+            {user && isCollaborator && !isOwner && (
+                <Card>
+                    <CardContent className="pt-6">
+                        <p className="text-center text-gray-500">
+                            Los colaboradores no pueden puntuar este proyecto
                         </p>
                     </CardContent>
                 </Card>

@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Textarea } from "@/components/ui/textarea"
 import { BookOpen, ArrowLeft, MessageSquare, Calendar, User, FileText, ImageIcon, Loader2, Send, Trash2, MoreHorizontal, Star } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { getProject, getProjectRatingStats, createOrUpdateRating, type RatingStats } from "@/lib/projects"
+import { getProject, getProjectRatingStats, createOrUpdateRating, getCollaborators, type RatingStats } from "@/lib/projects"
 import ImageCommentModal from "@/components/image-comment-modal"
 import { getComments, addImageComment, deleteComment } from "@/lib/comments"
 import { getProjectFiles } from "@/lib/storage"
@@ -27,7 +27,7 @@ type ProjectFile = {
 }
 
 // Componente simple de rating inline
-function SimpleRating({ projectId, projectOwnerId }: { projectId: string; projectOwnerId: string }) {
+function SimpleRating({ projectId, projectOwnerId, collaboratorIds = [] }: { projectId: string; projectOwnerId: string; collaboratorIds?: string[] }) {
   const [ratingStats, setRatingStats] = useState<RatingStats>({
     average_rating: 0,
     total_ratings: 0,
@@ -39,7 +39,9 @@ function SimpleRating({ projectId, projectOwnerId }: { projectId: string; projec
   const [user, setUser] = useState<any>(null)
   const { toast } = useToast()
 
-  const canRate = user && user.id !== projectOwnerId
+  const isOwner = user && user.id === projectOwnerId
+  const isCollaborator = user && collaboratorIds.includes(user.id)
+  const canRate = user && !isOwner && !isCollaborator
 
   useEffect(() => {
     const loadData = async () => {
@@ -118,8 +120,12 @@ function SimpleRating({ projectId, projectOwnerId }: { projectId: string; projec
         </p>
       )}
 
-      {user && user.id === projectOwnerId && (
+      {user && isOwner && (
         <p className="text-sm text-gray-500 pt-2 border-t">No puedes puntuar tu propio proyecto</p>
+      )}
+
+      {user && isCollaborator && !isOwner && (
+        <p className="text-sm text-gray-500 pt-2 border-t">Los colaboradores no pueden puntuar este proyecto</p>
       )}
     </div>
   )
@@ -135,6 +141,7 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
   const [commentsLoading, setCommentsLoading] = useState(true)
   const [filesLoading, setFilesLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([])
 
   // Estados para comentarios de imágenes
   const [user, setUser] = useState<any>(null)
@@ -192,6 +199,14 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
         console.error("Error loading project files:", err)
       } finally {
         setFilesLoading(false)
+      }
+
+      // Cargar colaboradores
+      try {
+        const collaboratorsData = await getCollaborators(params.id)
+        setCollaboratorIds(collaboratorsData.map(c => c.id))
+      } catch (err) {
+        console.error("Error loading collaborators:", err)
       }
     }
     loadInitialData()
@@ -350,6 +365,7 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
             <SimpleRating
               projectId={params.id}
               projectOwnerId={project.user_id}
+              collaboratorIds={collaboratorIds}
             />
           </CardContent>
         </Card>

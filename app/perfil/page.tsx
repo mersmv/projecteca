@@ -28,7 +28,6 @@ export default function PerfilPage() {
     full_name: "",
     email: "",
     biography: "",
-    skills: "",
     github: "",
     linkedin: "",
     twitter: "",
@@ -65,7 +64,6 @@ export default function PerfilPage() {
         full_name: profile.full_name || "",
         email: profile.email || "",
         biography: "Estudiante apasionado por la tecnología y el desarrollo de software.", // Valor por defecto
-        skills: "JavaScript, React, HTML, CSS", // Valores por defecto
         github: "",
         linkedin: "",
         twitter: "",
@@ -457,15 +455,6 @@ export default function PerfilPage() {
                           className="min-h-[100px]"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="habilidades">Habilidades (separadas por comas)</Label>
-                        <Input
-                          id="habilidades"
-                          value={formData.skills}
-                          onChange={(e) => handleFormChange('skills', e.target.value)}
-                          placeholder="HTML, CSS, JavaScript, React..."
-                        />
-                      </div>
                     </div>
                   ) : (
                     <>
@@ -474,24 +463,6 @@ export default function PerfilPage() {
                         <p className="text-gray-600">
                           {formData.biography || "Estudiante apasionado por la tecnología y el desarrollo de software."}
                         </p>
-                      </div>
-                      <div>
-                        <h3 className="font-semibold mb-2">Habilidades</h3>
-                        <div className="flex flex-wrap gap-2">
-                          {formData.skills ? (
-                            formData.skills.split(',').map((skill, index) => (
-                              <Badge key={index} variant="outline">
-                                {skill.trim()}
-                              </Badge>
-                            ))
-                          ) : (
-                            ["JavaScript", "React", "HTML", "CSS"].map((skill, index) => (
-                              <Badge key={index} variant="outline">
-                                {skill}
-                              </Badge>
-                            ))
-                          )}
-                        </div>
                       </div>
                     </>
                   )}

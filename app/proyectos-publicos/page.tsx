@@ -20,6 +20,9 @@ export default function ProyectosPublicosPage() {
   const [años, setAños] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+
+  const ITEMS_PER_PAGE = 9
 
   // Cargar datos al montar el componente
   useEffect(() => {
@@ -56,6 +59,16 @@ export default function ProyectosPublicosPage() {
 
     return matchesSearch && matchesAño
   })
+
+  const totalPages = Math.ceil(filteredProyectos.length / ITEMS_PER_PAGE)
+  const paginatedProyectos = filteredProyectos.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE,
+  )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, selectedAño])
 
   return (
     <div className="min-h-screen bg-white">
@@ -135,12 +148,12 @@ export default function ProyectosPublicosPage() {
             <>
               <div className="mb-6 flex items-center justify-between">
                 <p className="text-gray-600">
-                  Mostrando {filteredProyectos.length} de {proyectos.length} proyectos
+                  Mostrando {paginatedProyectos.length} de {filteredProyectos.length} proyectos encontrados
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {filteredProyectos.map((proyecto) => (
+                {paginatedProyectos.map((proyecto) => (
                   <Card key={proyecto.id} className="overflow-hidden hover:shadow-lg transition-shadow">
                     <div className="relative h-48">
                       <Image
@@ -203,6 +216,41 @@ export default function ProyectosPublicosPage() {
                   </p>
                 </div>
               )}
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 mt-10 flex-wrap">
+                  <Button
+                    variant="outline"
+                    className="bg-transparent"
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                    disabled={currentPage === 1}
+                  >
+                    Anterior
+                  </Button>
+                  {Array.from({ length: totalPages }).map((_, index) => {
+                    const pageNumber = index + 1
+                    const isActive = pageNumber === currentPage
+                    return (
+                      <Button
+                        key={pageNumber}
+                        variant={isActive ? "default" : "outline"}
+                        className={isActive ? "" : "bg-transparent"}
+                        onClick={() => setCurrentPage(pageNumber)}
+                      >
+                        {pageNumber}
+                      </Button>
+                    )
+                  })}
+                  <Button
+                    variant="outline"
+                    className="bg-transparent"
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                    disabled={currentPage === totalPages}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -231,8 +279,8 @@ export default function ProyectosPublicosPage() {
       {/* Footer */}
       <footer className="bg-gray-900 text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div className="col-span-1 md:col-span-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="md:col-span-2">
               <div className="flex items-center space-x-2 mb-4">
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <BookOpen className="w-5 h-5 text-white" />
@@ -245,7 +293,7 @@ export default function ProyectosPublicosPage() {
               </p>
             </div>
             <div>
-              <h3 className="text-lg font-semibold mb-4">Enlaces Rápidos</h3>
+              <h3 className="text-lg font-semibold mb-4">Enlaces útiles</h3>
               <ul className="space-y-2">
                 <li>
                   <Link href="/proyectos-publicos" className="text-gray-400 hover:text-white">
@@ -262,14 +310,6 @@ export default function ProyectosPublicosPage() {
                     Iniciar Sesión
                   </Link>
                 </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Contacto</h3>
-              <ul className="space-y-2 text-gray-400">
-                <li>Email: info@proyecteca.edu</li>
-                <li>Teléfono: +34 900 123 456</li>
-                <li>Madrid, España</li>
               </ul>
             </div>
           </div>

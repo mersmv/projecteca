@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Loader2, AlertCircle } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
 import DashboardLayout from "@/components/dashboard-layout"
 import { useAuth } from "@/hooks/use-auth"
 import { getUserStats, getUserRecentProjects } from "@/lib/projects"
@@ -35,6 +37,7 @@ interface RecentProject {
 
 export default function DashboardPage() {
   const { user, loading: authLoading } = useAuth()
+  const searchParams = useSearchParams()
   const [stats, setStats] = useState<UserStats>({
     totalProjects: 0,
     activeProjects: 0,
@@ -44,6 +47,19 @@ export default function DashboardPage() {
   const [recentProjects, setRecentProjects] = useState<RecentProject[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [showConfirmationMessage, setShowConfirmationMessage] = useState(false)
+
+  // Detectar si viene del proceso de confirmación de email
+  useEffect(() => {
+    if (searchParams.get('success') === 'email_confirmed') {
+      setShowConfirmationMessage(true)
+      // Ocultar el mensaje después de 8 segundos
+      const timer = setTimeout(() => {
+        setShowConfirmationMessage(false)
+      }, 8000)
+      return () => clearTimeout(timer)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -117,6 +133,17 @@ export default function DashboardPage() {
           <h1 className="text-3xl font-bold">Bienvenido, {user.user_metadata?.full_name || user.email}</h1>
           <p className="text-gray-600">Aquí tienes un resumen de tu actividad reciente.</p>
         </div>
+
+        {/* Mensaje de confirmación de email */}
+        {showConfirmationMessage && (
+          <Alert className="border-green-200 bg-green-50">
+            <CheckCircle2 className="h-4 w-4 text-green-600" />
+            <AlertDescription className="text-green-800">
+              <strong>¡Bienvenido a ProyecTeca!</strong> Tu email ha sido confirmado exitosamente.
+              Ya puedes comenzar a subir y gestionar tus proyectos académicos.
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Estado de carga */}
         {loading && (

@@ -15,7 +15,7 @@ export async function middleware(req: NextRequest) {
     const pathname = req.nextUrl.pathname
 
     // Rutas que SIEMPRE son públicas (no requieren autenticación)
-    const publicRoutes = ["/", "/login", "/sobre-nosotros", "/proyectos-publicos"]
+    const publicRoutes = ["/", "/login", "/register", "/sobre-nosotros", "/proyectos-publicos", "/auth/callback"]
 
     // Verificar si es una ruta pública (incluyendo rutas dinámicas)
     const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route))
