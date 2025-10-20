@@ -26,10 +26,10 @@ interface RestrictedActionModalProps {
 }
 
 // Componente principal AuthGuard
-export function AuthGuard({ 
-  children, 
-  fallback, 
-  requiredAuth = true, 
+export function AuthGuard({
+  children,
+  fallback,
+  requiredAuth = true,
   showLoginPrompt = true,
   feature = "esta función",
   className = ""
@@ -73,8 +73,8 @@ export function AuthGuard({
                   Iniciar Sesión
                 </Link>
               </Button>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/login">
+              <Button asChild variant="outline" size="sm" className="text-blue-600 hover:text-blue-700">
+                <Link href="/register">
                   Registrarse
                 </Link>
               </Button>
@@ -106,14 +106,14 @@ export function RestrictedActionModal({ isOpen, onClose, action, description }: 
             {description || `Para ${action}, necesitas tener una cuenta y estar autenticado.`}
           </DialogDescription>
         </DialogHeader>
-        
+
         <div className="space-y-4">
           <Alert className="border-blue-200 bg-blue-50">
             <AlertDescription className="text-blue-800">
               Es rápido y gratuito. Solo te tomará un minuto registrarte.
             </AlertDescription>
           </Alert>
-          
+
           <div className="flex gap-3">
             <Button asChild className="flex-1">
               <Link href="/login">
@@ -121,8 +121,8 @@ export function RestrictedActionModal({ isOpen, onClose, action, description }: 
                 Iniciar Sesión
               </Link>
             </Button>
-            <Button variant="outline" asChild className="flex-1">
-              <Link href="/login">
+            <Button asChild className="flex-1 bg-blue-600 hover:bg-blue-700 text-white">
+              <Link href="/register">
                 Registrarse
               </Link>
             </Button>
@@ -146,9 +146,9 @@ interface AuthRequiredButtonProps {
   disabled?: boolean;
 }
 
-export function AuthRequiredButton({ 
-  children, 
-  onClick, 
+export function AuthRequiredButton({
+  children,
+  onClick,
   href,
   variant = "default",
   size = "default",
@@ -156,7 +156,7 @@ export function AuthRequiredButton({
   actionName = "realizar esta acción",
   actionDescription,
   disabled = false,
-  ...props 
+  ...props
 }: AuthRequiredButtonProps) {
   const { user } = useAuth()
   const [showModal, setShowModal] = React.useState(false)
@@ -167,7 +167,7 @@ export function AuthRequiredButton({
       setShowModal(true)
       return
     }
-    
+
     if (onClick) {
       onClick()
     }
@@ -175,10 +175,10 @@ export function AuthRequiredButton({
 
   if (href && user) {
     return (
-      <Button 
-        asChild 
-        variant={variant} 
-        size={size} 
+      <Button
+        asChild
+        variant={variant}
+        size={size}
         className={className}
         disabled={disabled}
         {...props}
@@ -190,9 +190,9 @@ export function AuthRequiredButton({
 
   return (
     <>
-      <Button 
-        variant={variant} 
-        size={size} 
+      <Button
+        variant={variant}
+        size={size}
         className={className}
         onClick={handleClick}
         disabled={disabled}
@@ -200,7 +200,7 @@ export function AuthRequiredButton({
       >
         {children}
       </Button>
-      
+
       <RestrictedActionModal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
@@ -253,7 +253,7 @@ export function useAuthAction() {
       setShowModal(true)
       return false
     }
-    
+
     action()
     return true
   }

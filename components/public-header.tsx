@@ -20,7 +20,7 @@ export default function PublicHeader() {
               <span className="text-xl font-bold">ProyecTeca</span>
             </Link>
           </div>
-          
+
           <div className="hidden md:flex items-center space-x-8">
             <Link href="/proyectos-publicos" className="text-gray-700 hover:text-blue-600 font-medium">
               Proyectos
@@ -46,7 +46,7 @@ export default function PublicHeader() {
                     Iniciar Sesión
                   </Link>
                 </Button>
-                <Button asChild>
+                <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white">
                   <Link href="/register">
                     <UserPlus className="w-4 h-4 mr-2" />
                     Registrarse

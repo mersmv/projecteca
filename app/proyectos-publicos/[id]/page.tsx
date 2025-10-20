@@ -454,10 +454,22 @@ export default function ProyectoPublicoPage({ params }: { params: { id: string }
 
             <TabsContent value="archivos" className="p-4">
               {filesLoading ? <p>Cargando archivos...</p> : documentFiles.length === 0 ? <p>No hay otros archivos.</p> : (
-                <div className="grid gap-4">{documentFiles.map((file) => (
+                <div className="grid gap-4">{documentFiles.map((file, index) => (
                   <Card key={file.id}><CardContent className="p-4 flex justify-between items-center">
                     <div>{file.name}</div>
-                    <Button asChild variant="outline"><Link href={`/proyectos/${params.id}/pdf-page?fileUrl=${encodeURIComponent(file.url)}`}>Ver Archivo</Link></Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                    >
+                      <Link
+                        href={{
+                          pathname: `/proyectos-publicos/${params.id}/pdf/${index}`,
+                          query: { fileUrl: file.url, fileName: file.name },
+                        }}
+                      >
+                        Ver Archivo
+                      </Link>
+                    </Button>
                   </CardContent></Card>
                 ))}</div>
               )}

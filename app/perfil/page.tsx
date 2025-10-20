@@ -28,9 +28,6 @@ export default function PerfilPage() {
     full_name: "",
     email: "",
     biography: "",
-    github: "",
-    linkedin: "",
-    twitter: "",
   })
 
   // Estadísticas básicas
@@ -64,9 +61,6 @@ export default function PerfilPage() {
         full_name: profile.full_name || "",
         email: profile.email || "",
         biography: "Estudiante apasionado por la tecnología y el desarrollo de software.", // Valor por defecto
-        github: "",
-        linkedin: "",
-        twitter: "",
       })
       setCurrentAvatarUrl(profile.avatar_url || null)
     }
@@ -373,38 +367,6 @@ export default function PerfilPage() {
                       <p className="text-xs text-gray-500">Total</p>
                     </div>
                   </div>
-
-                  {isEditing && (
-                    <div className="w-full mt-6 space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="github">GitHub</Label>
-                        <Input
-                          id="github"
-                          value={formData.github}
-                          onChange={(e) => handleFormChange('github', e.target.value)}
-                          placeholder="Nombre de usuario de GitHub"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="linkedin">LinkedIn</Label>
-                        <Input
-                          id="linkedin"
-                          value={formData.linkedin}
-                          onChange={(e) => handleFormChange('linkedin', e.target.value)}
-                          placeholder="Nombre de usuario de LinkedIn"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="twitter">Twitter</Label>
-                        <Input
-                          id="twitter"
-                          value={formData.twitter}
-                          onChange={(e) => handleFormChange('twitter', e.target.value)}
-                          placeholder="Nombre de usuario de Twitter"
-                        />
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
             </CardContent>
